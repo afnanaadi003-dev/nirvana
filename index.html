@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NIRVANA — AI Cinema Restoration & 64K Upscaling Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            void: '#09090b',
+            panel: '#111115',
+            surface: '#18181f',
+            borderSubtle: '#262631',
+            neonCyan: '#06b6d4',
+            neonViolet: '#8b5cf6',
+          },
+          boxShadow: {
+            'glow-cyan': '0 0 24px -4px rgba(6, 182, 212, 0.45)',
+            'glow-violet': '0 0 28px -4px rgba(139, 92, 246, 0.5)',
+            'glow-intense': '0 0 36px rgba(6, 182, 212, 0.4), 0 0 64px rgba(139, 92, 246, 0.25)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      scrollbar-width: thin;
+      scrollbar-color: #2c2c3a #09090b;
+    }
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      background: #272732;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #22d3ee, #a855f7);
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.7);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    /* Animated Neural Scanline during Cleaning */
+    @keyframes scanBeam {
+      0% { left: 0%; opacity: 0.9; }
+      50% { left: 100%; opacity: 1; }
+      100% { left: 0%; opacity: 0.9; }
+    }
+    .neural-scan-beam {
+      animation: scanBeam 1.6s ease-in-out infinite;
+    }
+
+    /* Subtle grid background for viewport */
+    .cinema-checkerboard {
+      background-color: #070709;
+      background-image: radial-gradient(#1f1f29 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    /* Glowing gradient text */
+    .nirvana-gradient-text {
+      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #c084fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Pulse indicator */
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .status-pulse {
+      animation: pulseDot 2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row bg-void text-zinc-100 font-sans antialiased">
+
+  <!-- Toast Notification Banner (Replaces alert()) -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+  <!-- =====================================================================
+       LEFT SIDEBAR NAVIGATION ('NIRVANA' APP)
+  ===================================================================== -->
+  <aside class="w-full lg:w-64 bg-panel border-b lg:border-b-0 lg:border-r border-borderSubtle flex flex-col justify-between shrink-0 z-30">
+    <div>
+      <!-- Brand Header -->
+      <div class="px-5 py-4 lg:py-5 border-b border-borderSubtle flex items-center justify-between">
+        <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('nirvana')">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 via-indigo-500 to-purple-600 p-[1.5px] shadow-glow-cyan">
+            <div class="w-full h-full bg-void rounded-[10px] flex items-center justify-center">
+              <svg class="w-5 h-5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                <polyline points="2 17 12 22 22 17"></polyline>
+                <polyline points="2 12 12 17 22 12"></polyline>
+              </svg>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-lg font-extrabold tracking-widest nirvana-gradient-text">NIRVANA</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">64K</span>
+            </div>
+            <p class="text-[10px] text-zinc-500 font-mono tracking-wider uppercase">AI Movie Cleaner</p>
+          </div>
+        </div>
+
+        <!-- Mobile Live Pill -->
+        <div class="flex lg:hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 status-pulse"></span>
+          <span class="text-[10px] font-mono text-emerald-300 font-semibold">LIVE</span>
+        </div>
+      </div>
+
+      <!-- Primary Navigation Tabs -->
+      <nav class="p-3 flex lg:flex-col gap-1.5 overflow-x-auto">
+        <button id="nav-nirvana" onclick="switchTab('nirvana')" class="nav-btn active flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all whitespace-nowrap bg-gradient-to-r from-cyan-500/15 to-violet-500/15 text-white border border-cyan-500/30 shadow-glow-cyan">
+          <svg class="w-4 h-4 text-cyan-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+          <span>NIRVANA</span>
+          <span class="ml-auto hidden lg:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300">STUDIO</span>
+        </button>
+
+        <button id="nav-upload" onclick="switchTab('upload')" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-surface/80 border border-transparent transition-all whitespace-nowrap">
+          <svg class="w-4 h-4 text-violet-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+          <span>Upload</span>
+          <span class="ml-auto hidden lg:inline-block text-[10px] font-mono text-zinc-500">RAW</span>
+        </button>
+
+        <button id="nav-projects" onclick="switchTab('projects')" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-surface/80 border border-transparent transition-all whitespace-nowrap">
+          <svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
+          </svg>
+          <span>Projects</span>
+          <span id="projectCountBadge" class="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-surface text-zinc-300 border border-borderSubtle">3</span>
+        </button>
+
+        <button id="nav-export" onclick="switchTab('export')" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-surface/80 border border-transparent transition-all whitespace-nowrap">
+          <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Export</span>
+          <span id="exportCountBadge" class="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">1</span>
+        </button>
+      </nav>
+
+      <!-- Active Clip Quick Summary Card (Desktop Sidebar) -->
+      <div class="hidden lg:block mx-3 mt-4 p-3.5 rounded-xl bg-surface/60 border border-borderSubtle">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[10px] font-mono uppercase tracking-wider text-zinc-400">Active Reel</span>
+          <span id="sidebarCleanStatus" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">READY TO CLEAN</span>
+        </div>
+        <p id="sidebarMovieTitle" class="text-xs font-semibold text-zinc-100 truncate">Cyberpunk Neon Rain — Feature Cut</p>
+        <div class="mt-2.5 grid grid-cols-2 gap-1.5 text-[11px] font-mono text-zinc-400">
+          <div class="bg-void/70 px-2 py-1 rounded border border-borderSubtle/70">
+            <span class="block text-[9px] text-zinc-500">SOURCE</span>
+            <span id="sidebarSourceRes" class="text-zinc-300">720p NOISY</span>
+          </div>
+          <div class="bg-void/70 px-2 py-1 rounded border border-borderSubtle/70">
+            <span class="block text-[9px] text-zinc-500">TARGET</span>
+            <span id="sidebarTargetRes" class="text-cyan-400 font-semibold">16K CINEMA</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Neural Cluster Telemetry (Desktop) -->
+    <div class="hidden lg:block p-4 border-t border-borderSubtle bg-void/40">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 status-pulse"></span>
+        <span class="text-[11px] font-mono font-semibold text-emerald-400 tracking-wide">AI ENGINE: ONLINE</span>
+      </div>
+      <p class="text-[10px] font-mono text-zinc-500 leading-relaxed">
+        8x H200 Tensor Cluster • Bestiefy Neural Denoiser v4.8 Ready
+      </p>
+      <div class="mt-2.5 w-full bg-surface rounded-full h-1.5 overflow-hidden">
+        <div class="bg-gradient-to-r from-cyan-400 to-violet-500 h-full w-[88%] rounded-full"></div>
+      </div>
+      <div class="flex justify-between text-[10px] font-mono text-zinc-500 mt-1">
+        <span>VRAM: 142 / 160 GB</span>
+        <span>0.4ms LATENCY</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- =====================================================================
+       MAIN APPLICATION CONTENT AREA
+  ===================================================================== -->
+  <main class="flex-1 flex flex-col min-w-0 bg-void">
+
+    <!-- Top Global Status & Quick Action Bar -->
+    <header class="h-14 px-4 lg:px-6 bg-panel/90 backdrop-blur-md border-b border-borderSubtle flex items-center justify-between gap-3 sticky top-0 z-20">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-surface border border-borderSubtle text-xs font-mono text-zinc-300">
+          <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+          <span id="headerActiveFile" class="truncate max-w-[200px] md:max-w-[300px]">Cyberpunk_Neon_Rain_FullMovie.mp4</span>
+        </div>
+        <span id="headerAspectBadge" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-violet-500/15 text-violet-300 border border-violet-500/30">
+          2.39:1 SCOPE
+        </span>
+        <span id="headerResBadge" class="hidden md:inline-block text-xs font-mono px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+          16K (15360×8640)
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button onclick="switchTab('upload')" class="px-3 py-1.5 rounded-lg bg-surface hover:bg-zinc-800 border border-borderSubtle text-xs font-medium text-zinc-200 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span class="hidden sm:inline">Load Full Movie</span>
+        </button>
+
+        <button id="topCleanBtn" onclick="runAICleanPipeline()" class="px-4 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-violet-600 hover:from-cyan-400 hover:to-violet-500 text-white text-xs font-bold tracking-wide shadow-glow-cyan transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span>CLEAN FOOTAGE</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ===================================================================
+         VIEW 1: 'NIRVANA' AI RESTORATION & EDITOR STUDIO (DEFAULT ACTIVE)
+    =================================================================== -->
+    <section id="view-nirvana" class="flex-1 flex flex-col xl:flex-row overflow-hidden">
+
+      <!-- Left/Center: Cinema Preview Stage & Non-Linear Timeline Editor -->
+      <div class="flex-1 flex flex-col min-w-0 border-b xl:border-b-0 xl:border-r border-borderSubtle">
+
+        <!-- Viewport Toolbar -->
+        <div class="px-4 py-2.5 bg-panel/60 border-b border-borderSubtle flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="font-mono text-zinc-400">COMPARE MODE:</span>
+            <button id="toggleSplitBtn" onclick="toggleSplitMode()" class="px-2.5 py-1 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-mono text-[11px] font-semibold">
+              SPLIT SLIDER (50%)
+            </button>
+            <button onclick="setSplitPercentage(0)" class="px-2 py-1 rounded-md bg-surface hover:bg-zinc-800 text-zinc-300 border border-borderSubtle font-mono text-[11px]">
+              100% AI CLEANED
+            </button>
+            <button onclick="setSplitPercentage(100)" class="px-2 py-1 rounded-md bg-surface hover:bg-zinc-800 text-zinc-400 border border-borderSubtle font-mono text-[11px]">
+              RAW ORIGINAL
+            </button>
+          </div>
+
+          <div class="flex items-center gap-3 font-mono text-[11px]">
+            <span class="text-zinc-500">FPS: <strong id="liveFpsDisplay" class="text-emerald-400">60.0</strong></span>
+            <span class="text-zinc-500">NOISE REDUCTION: <strong id="liveDenoiseTelemetry" class="text-cyan-400">85%</strong></span>
+          </div>
+        </div>
+
+        <!-- Interactive Cinema Split-Screen Comparison Canvas / Video Stage -->
+        <div class="flex-1 cinema-checkerboard relative flex items-center justify-center p-3 sm:p-6 min-h-[300px] sm:min-h-[400px] overflow-hidden">
+
+          <!-- Aspect Ratio Framing Container -->
+          <div id="aspectViewportFrame" class="relative w-full max-w-4xl aspect-video bg-black rounded-xl overflow-hidden shadow-2xl border border-zinc-800 transition-all duration-300">
+
+            <!-- Hidden HTML5 Video Element (used when user uploads local video) -->
+            <video id="uploadedVideoElement" class="hidden" playsinline loop muted crossorigin="anonymous"></video>
+
+            <!-- Layer 1 (Base Full Width): NIRVANA AI CLEANED MASTER CANVAS -->
+            <canvas id="cleanedCanvas" class="absolute inset-0 w-full h-full object-cover"></canvas>
+
+            <!-- Layer 2 (Clipped Left Side): RAW / NOISY / LOW-RES ORIGINAL CANVAS -->
+            <div id="rawClipOverlay" class="absolute inset-0 overflow-hidden" style="width: 50%;">
+              <canvas id="rawCanvas" class="absolute inset-0 w-full h-full object-cover"></canvas>
+            </div>
+
+            <!-- Cinema Letterbox / Aspect Ratio Mask Overlay -->
+            <div id="letterboxTop" class="absolute top-0 left-0 right-0 bg-black/95 pointer-events-none transition-all duration-300 z-10 flex items-center justify-center" style="height: 11%;">
+              <span id="ratioGuideLabelTop" class="text-[9px] font-mono tracking-[0.25em] text-zinc-600 uppercase">2.39:1 ANAMORPHIC CINEMA MASTER</span>
+            </div>
+            <div id="letterboxBottom" class="absolute bottom-0 left-0 right-0 bg-black/95 pointer-events-none transition-all duration-300 z-10 flex items-center justify-center" style="height: 11%;">
+              <span id="ratioGuideLabelBottom" class="text-[9px] font-mono tracking-[0.2em] text-zinc-600">SAFE ACTION FRAME • 64K QUANTUM UPSCALING</span>
+            </div>
+            <!-- Pillar-box bars for 4:3 or 9:16 -->
+            <div id="pillarboxLeft" class="hidden absolute top-0 bottom-0 left-0 bg-black/95 pointer-events-none z-10 transition-all duration-300"></div>
+            <div id="pillarboxRight" class="hidden absolute top-0 bottom-0 right-0 bg-black/95 pointer-events-none z-10 transition-all duration-300"></div>
+
+            <!-- Corner Labels (Before / After) -->
+            <div class="absolute top-3 left-3 z-20 pointer-events-none flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/75 backdrop-blur-md border border-red-500/40">
+              <span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>
+              <span class="text-[10px] font-mono font-semibold text-red-200 tracking-wider">RAW • NOISY / BLURRED</span>
+            </div>
+
+            <div class="absolute top-3 right-3 z-20 pointer-events-none flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/75 backdrop-blur-md border border-cyan-400/50 shadow-glow-cyan">
+              <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+              <span id="badgeCleanedResolution" class="text-[10px] font-mono font-bold text-cyan-200 tracking-wider">NIRVANA AI • 16K MASTER</span>
+            </div>
+
+            <!-- Draggable Vertical Split Handle -->
+            <div id="splitDividerLine" class="absolute top-0 bottom-0 z-20 w-0.5 bg-gradient-to-b from-cyan-400 via-white to-violet-500 cursor-ew-resize shadow-[0_0_15px_rgba(34,211,238,0.9)]" style="left: 50%;">
+              <div id="splitDragHandle" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-void/90 border-2 border-cyan-400 shadow-glow-cyan flex items-center justify-center text-cyan-300 hover:scale-110 transition-transform cursor-ew-resize">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l-3 3 3 3m8-6l3 3-3 3" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- AI Neural Cleaning Live Processing Overlay -->
+            <div id="cleaningOverlay" class="hidden absolute inset-0 z-30 bg-void/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+              <!-- Animated Scan Beam -->
+              <div class="neural-scan-beam absolute top-0 bottom-0 w-1 bg-gradient-to-b from-transparent via-cyan-400 to-transparent shadow-[0_0_25px_#22d3ee]"></div>
+
+              <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 to-violet-600 p-[2px] mb-4 animate-spin" style="animation-duration: 3s;">
+                <div class="w-full h-full bg-void rounded-[14px] flex items-center justify-center">
+                  <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                </div>
+              </div>
+
+              <h3 id="cleaningStageTitle" class="text-base sm:text-lg font-extrabold tracking-wide nirvana-gradient-text uppercase">
+                INITIALIZING BESTIEFY NEURAL ENGINE...
+              </h3>
+              <p id="cleaningStageSub" class="text-xs font-mono text-zinc-400 mt-1">
+                Pass 1/4: Deep Temporal Denoising & Grain Removal
+              </p>
+
+              <div class="w-full max-w-md mt-4 bg-surface rounded-full h-2.5 p-0.5 border border-borderSubtle overflow-hidden">
+                <div id="cleaningProgressBar" class="h-full rounded-full bg-gradient-to-r from-cyan-400 via-indigo-500 to-purple-500 transition-all duration-150" style="width: 0%;"></div>
+              </div>
+
+              <div class="mt-3 flex items-center gap-4 text-[11px] font-mono text-zinc-300">
+                <span>PROGRESS: <strong id="cleaningPercentText" class="text-cyan-400">0%</strong></span>
+                <span>SPEED: <strong class="text-emerald-400">420 FPS</strong></span>
+                <span>ETA: <strong id="cleaningEtaText" class="text-violet-300">2.4s</strong></span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ===============================================================
+             BOTTOM TIMELINE EDITOR & TRANSPORT CONTROLS
+        =============================================================== -->
+        <div class="bg-panel border-t border-borderSubtle p-3 sm:p-4">
+          <!-- Transport Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <!-- Left: Timecode & Scene Switcher -->
+            <div class="flex items-center gap-2.5">
+              <div class="px-3 py-1.5 rounded-lg bg-void border border-borderSubtle font-mono text-xs sm:text-sm font-bold text-cyan-400 tracking-wider">
+                <span id="timecodeDisplay">00:14:22:08</span>
+              </div>
+              <select id="demoSceneSelector" onchange="selectDemoScene(this.value)" class="bg-surface border border-borderSubtle rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 font-medium focus:outline-none focus:border-cyan-500">
+                <option value="cyberpunk">Reel 01: Cyberpunk Neon Rain (Feature)</option>
+                <option value="noir">Reel 02: 35mm Classic Noir Restoration</option>
+                <option value="cosmos">Reel 03: Deep Space IMAX Horizon</option>
+              </select>
+            </div>
+
+            <!-- Center: Playback Transport Buttons -->
+            <div class="flex items-center gap-1.5">
+              <button onclick="stepFrame(-1)" title="Previous Frame" class="p-2 rounded-lg bg-surface hover:bg-zinc-800 border border-borderSubtle text-zinc-300 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0019 16V8a1 1 0 00-1.6-.8l-5.333 4zM4.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0011 16V8a1 1 0 00-1.6-.8l-5.334 4z" />
+                </svg>
+              </button>
+
+              <button id="playPauseBtn" onclick="togglePlayback()" class="px-4 py-2 rounded-lg bg-zinc-100 hover:bg-white text-void font-bold text-xs flex items-center gap-1.5 shadow transition">
+                <svg id="playIcon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="pauseIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                <span id="playPauseLabel">PAUSE</span>
+              </button>
+
+              <button onclick="stepFrame(1)" title="Next Frame" class="p-2 rounded-lg bg-surface hover:bg-zinc-800 border border-borderSubtle text-zinc-300 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M11.933 12.8a1 1 0 000-1.6L6.6 7.2A1 1 0 005 8v8a1 1 0 001.6.8l5.333-4zM19.933 12.8a1 1 0 000-1.6l-5.333-4A1 1 0 0013 8v8a1 1 0 001.6.8l5.333-4z" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- Right: Trim & Quick Export -->
+            <div class="flex items-center gap-2">
+              <span class="hidden sm:inline text-[11px] font-mono text-zinc-400">IN: <span id="trimInText" class="text-zinc-200">00:00</span> • OUT: <span id="trimOutText" class="text-zinc-200">01:48:00</span></span>
+              <button onclick="exportMovieMaster()" class="px-3.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold tracking-wide transition flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
+                </svg>
+                <span>EXPORT MOVIE</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Multi-Track Visual Timeline Scrubber -->
+          <div class="relative bg-void rounded-xl p-2.5 border border-borderSubtle">
+            <!-- Ruler Ticks -->
+            <div class="flex justify-between text-[9px] font-mono text-zinc-500 mb-1.5 px-1">
+              <span>00:00:00</span>
+              <span>00:25:00</span>
+              <span>00:50:00</span>
+              <span>01:15:00</span>
+              <span>01:48:00</span>
+            </div>
+
+            <!-- Scrubber Track -->
+            <div id="timelineTrack" onclick="scrubTimeline(event)" class="relative h-12 rounded-lg bg-surface/90 border border-borderSubtle overflow-hidden cursor-pointer group">
+              <!-- Video Waveform / Filmstrip Visualization Bars -->
+              <div class="absolute inset-0 flex items-center gap-[2px] px-1 opacity-55">
+                <div class="flex-1 h-7 bg-cyan-500/30 rounded-sm"></div>
+                <div class="flex-1 h-9 bg-indigo-500/40 rounded-sm"></div>
+                <div class="flex-1 h-6 bg-violet-500/30 rounded-sm"></div>
+                <div class="flex-1 h-10 bg-cyan-400/40 rounded-sm"></div>
+                <div class="flex-1 h-8 bg-indigo-500/30 rounded-sm"></div>
+                <div class="flex-1 h-5 bg-cyan-500/30 rounded-sm"></div>
+                <div class="flex-1 h-9 bg-violet-500/40 rounded-sm"></div>
+                <div class="flex-1 h-7 bg-cyan-400/35 rounded-sm"></div>
+                <div class="flex-1 h-10 bg-indigo-500/45 rounded-sm"></div>
+                <div class="flex-1 h-6 bg-cyan-500/30 rounded-sm"></div>
+                <div class="flex-1 h-8 bg-violet-500/35 rounded-sm"></div>
+                <div class="flex-1 h-9 bg-cyan-400/40 rounded-sm"></div>
+                <div class="flex-1 h-7 bg-indigo-500/30 rounded-sm"></div>
+                <div class="flex-1 h-10 bg-violet-500/45 rounded-sm"></div>
+                <div class="flex-1 h-6 bg-cyan-500/30 rounded-sm"></div>
+                <div class="flex-1 h-8 bg-cyan-400/40 rounded-sm"></div>
+              </div>
+
+              <!-- Trim Selection Box -->
+              <div id="trimRegionHighlight" class="absolute top-0 bottom-0 left-[4%] right-[4%] border-x-2 border-amber-400 bg-cyan-400/5 pointer-events-none flex items-start justify-between px-1.5 pt-0.5">
+                <span class="text-[8px] font-mono bg-amber-400 text-void font-bold px-1 rounded">IN</span>
+                <span class="text-[8px] font-mono bg-amber-400 text-void font-bold px-1 rounded">OUT</span>
+              </div>
+
+              <!-- Playhead Needle -->
+              <div id="timelinePlayhead" class="absolute top-0 bottom-0 w-0.5 bg-red-500 shadow-[0_0_10px_#ef4444] pointer-events-none" style="left: 24%;">
+                <div class="w-2.5 h-2.5 -translate-x-1 bg-red-500 rotate-45 -mt-1"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================================================================
+           RIGHT INSPECTOR PANEL: AI UPSCALER (4K–64K), CLEANER & RATIO EXPORT
+      ================================================================= -->
+      <aside class="w-full xl:w-96 bg-panel flex flex-col justify-between overflow-y-auto shrink-0">
+        <div class="p-4 sm:p-5 space-y-5">
+
+          <!-- Section 1: Target Output Resolution (4K, 16K, 32K, 64K) -->
+          <div>
+            <div class="flex items-center justify-between mb-2.5">
+              <label class="text-xs font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+                AI Neural Upscale Resolution
+              </label>
+              <span id="upscaleMultiplierBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">8X SUPER-RES</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="selectResolution('4K')" id="res-btn-4K" class="res-option-btn p-2.5 rounded-xl bg-surface border border-borderSubtle hover:border-cyan-500/50 text-left transition">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-extrabold text-zinc-100">4K UHD</span>
+                  <span class="text-[10px] font-mono text-zinc-400">2160p</span>
+                </div>
+                <p class="text-[10px] font-mono text-zinc-500 mt-0.5">3840 × 2160 • 120 Mbps</p>
+              </button>
+
+              <button onclick="selectResolution('16K')" id="res-btn-16K" class="res-option-btn active p-2.5 rounded-xl bg-gradient-to-br from-cyan-500/15 to-violet-500/15 border border-cyan-400 text-left shadow-glow-cyan transition">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-extrabold text-white">16K CINEMA</span>
+                  <span class="text-[10px] font-mono text-cyan-300 font-bold">PRO</span>
+                </div>
+                <p class="text-[10px] font-mono text-cyan-200/70 mt-0.5">15360 × 8640 • 640 Mbps</p>
+              </button>
+
+              <button onclick="selectResolution('32K')" id="res-btn-32K" class="res-option-btn p-2.5 rounded-xl bg-surface border border-borderSubtle hover:border-violet-500/50 text-left transition">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-extrabold text-zinc-100">32K ULTRA</span>
+                  <span class="text-[10px] font-mono text-violet-400">IMAX</span>
+                </div>
+                <p class="text-[10px] font-mono text-zinc-500 mt-0.5">30720 × 17280 • 1.4 Gbps</p>
+              </button>
+
+              <button onclick="selectResolution('64K')" id="res-btn-64K" class="res-option-btn p-2.5 rounded-xl bg-surface border border-borderSubtle hover:border-fuchsia-500/50 text-left transition">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-extrabold nirvana-gradient-text">64K QUANTUM</span>
+                  <span class="text-[10px] font-mono text-fuchsia-400 font-bold">MAX</span>
+                </div>
+                <p class="text-[10px] font-mono text-zinc-500 mt-0.5">61440 × 34560 • RAW EXR</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- Section 2: Bestiefy AI Restoration Sliders -->
+          <div class="p-3.5 rounded-xl bg-surface/70 border border-borderSubtle space-y-3.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-zinc-200">Bestiefy AI Cleaner Engine</span>
+              <button onclick="applyBestiefyPreset()" class="text-[10px] font-mono px-2 py-0.5 rounded bg-violet-500/20 hover:bg-violet-500/30 text-violet-300 border border-violet-500/40 transition">
+                AUTO-BESTIEFY
+              </button>
+            </div>
+
+            <!-- Slider 1: Denoise & Degrain -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-zinc-400">Neural Denoise & Degrain</span>
+                <span id="val-denoise" class="font-mono text-cyan-400 font-semibold">85%</span>
+              </div>
+              <input id="slider-denoise" type="range" min="0" max="100" value="85" oninput="updateAIParams()" class="studio-slider" />
+            </div>
+
+            <!-- Slider 2: Bestiefy Detail & Deblur -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-zinc-400">Bestiefy Detail & Deblur</span>
+                <span id="val-sharpness" class="font-mono text-cyan-400 font-semibold">92%</span>
+              </div>
+              <input id="slider-sharpness" type="range" min="0" max="100" value="92" oninput="updateAIParams()" class="studio-slider" />
+            </div>
+
+            <!-- Slider 3: Cinema HDR Color Grade -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-zinc-400">Cinema HDR Tone & Contrast</span>
+                <span id="val-color" class="font-mono text-violet-400 font-semibold">78%</span>
+              </div>
+              <input id="slider-color" type="range" min="0" max="100" value="78" oninput="updateAIParams()" class="studio-slider" />
+            </div>
+
+            <!-- Frame Interpolation Toggle Pills -->
+            <div class="pt-1 flex items-center justify-between">
+              <span class="text-xs text-zinc-400">AI Frame Interpolation</span>
+              <div class="flex gap-1 bg-void p-1 rounded-lg border border-borderSubtle text-[11px] font-mono">
+                <button onclick="setTargetFps(24)" id="fps-btn-24" class="px-2 py-0.5 rounded text-zinc-400 hover:text-white">24p</button>
+                <button onclick="setTargetFps(60)" id="fps-btn-60" class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">60p</button>
+                <button onclick="setTargetFps(120)" id="fps-btn-120" class="px-2 py-0.5 rounded text-zinc-400 hover:text-white">120p</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 3: Export as Ratio - Movie -->
+          <div class="p-3.5 rounded-xl bg-surface/70 border border-borderSubtle">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-xs font-bold uppercase tracking-wider text-zinc-200">Export As Ratio — Movie</span>
+              <span id="activeRatioCode" class="text-[10px] font-mono text-violet-300">2.39:1</span>
+            </div>
+
+            <div class="grid grid-cols-1 gap-1.5">
+              <button onclick="selectAspectRatio('2.39:1')" id="ratio-btn-2.39:1" class="ratio-btn flex items-center justify-between px-3 py-2 rounded-lg bg-violet-500/20 border border-violet-400 text-xs font-medium text-white transition">
+                <div class="flex items-center gap-2">
+                  <span class="w-5 h-2.5 border border-cyan-400 rounded-[2px] inline-block"></span>
+                  <span>2.39:1 Anamorphic Scope</span>
+                </div>
+                <span class="font-mono text-[10px] text-cyan-300">CINEMA</span>
+              </button>
+
+              <button onclick="selectAspectRatio('1.85:1')" id="ratio-btn-1.85:1" class="ratio-btn flex items-center justify-between px-3 py-2 rounded-lg bg-void/70 border border-borderSubtle hover:border-zinc-600 text-xs font-medium text-zinc-300 transition">
+                <div class="flex items-center gap-2">
+                  <span class="w-5 h-3 border border-zinc-400 rounded-[2px] inline-block"></span>
+                  <span>1.85:1 Theatrical Flat</span>
+                </div>
+                <span class="font-mono text-[10px] text-zinc-500">MOVIE</span>
+              </button>
+
+              <button onclick="selectAspectRatio('16:9')" id="ratio-btn-16:9" class="ratio-btn flex items-center justify-between px-3 py-2 rounded-lg bg-void/70 border border-borderSubtle hover:border-zinc-600 text-xs font-medium text-zinc-300 transition">
+                <div class="flex items-center gap-2">
+                  <span class="w-5 h-3 border border-zinc-400 rounded-[2px] inline-block"></span>
+                  <span>16:9 Widescreen Master</span>
+                </div>
+                <span class="font-mono text-[10px] text-zinc-500">UHD</span>
+              </button>
+
+              <div class="grid grid-cols-2 gap-1.5">
+                <button onclick="selectAspectRatio('4:3')" id="ratio-btn-4:3" class="ratio-btn flex items-center justify-between px-2.5 py-2 rounded-lg bg-void/70 border border-borderSubtle hover:border-zinc-600 text-xs font-medium text-zinc-300 transition">
+                  <span>4:3 IMAX</span>
+                  <span class="font-mono text-[10px] text-zinc-500">ACADEMY</span>
+                </button>
+                <button onclick="selectAspectRatio('9:16')" id="ratio-btn-9:16" class="ratio-btn flex items-center justify-between px-2.5 py-2 rounded-lg bg-void/70 border border-borderSubtle hover:border-zinc-600 text-xs font-medium text-zinc-300 transition">
+                  <span>9:16 Reel</span>
+                  <span class="font-mono text-[10px] text-zinc-500">TRAILER</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Primary Bottom Action Buttons (CLEAN FOOTAGE + EXPORT MOVIE) -->
+        <div class="p-4 border-t border-borderSubtle bg-void/80 space-y-2.5">
+          <button onclick="runAICleanPipeline()" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-cyan-500 via-indigo-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-extrabold text-sm tracking-wider uppercase shadow-glow-intense transition-all transform active:scale-[0.99] flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+            </svg>
+            <span>CLEAN FOOTAGE NOW</span>
+          </button>
+
+          <button onclick="exportMovieMaster()" class="w-full py-2.5 px-4 rounded-xl bg-surface hover:bg-zinc-800 border border-borderSubtle text-zinc-100 font-semibold text-xs tracking-wide transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span id="exportBtnDynamicText">EXPORT 16K MOVIE (2.39:1)</span>
+          </button>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ===================================================================
+         VIEW 2: 'UPLOAD' FULL-MOVIE INGEST PORTAL
+    =================================================================== -->
+    <section id="view-upload" class="hidden flex-1 p-6 lg:p-10 overflow-y-auto">
+      <div class="max-w-4xl mx-auto space-y-8">
+        <div>
+          <span class="text-xs font-mono text-cyan-400 uppercase tracking-widest">HIGH-SPEED INGEST PIPELINE</span>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-white mt-1">Upload Full Movie or Raw Footage</h1>
+          <p class="text-sm text-zinc-400 mt-1">Drop any MP4, MOV, MKV, ProRes, or RAW cinema file. NIRVANA automatically detects noise floor, interlacing, and prepares 4K–64K neural upscaling.</p>
+        </div>
+
+        <!-- Drag & Drop Zone -->
+        <div id="dropZone" onclick="document.getElementById('movieFileInput').click()" class="border-2 border-dashed border-zinc-700 hover:border-cyan-400 bg-panel/70 hover:bg-surface/60 rounded-2xl p-10 sm:p-14 text-center cursor-pointer transition-all group shadow-xl">
+          <input type="file" id="movieFileInput" accept="video/*" class="hidden" onchange="handleMovieFileUpload(event)" />
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-cyan-500/20 to-violet-500/20 border border-cyan-500/40 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform shadow-glow-cyan">
+            <svg class="w-8 h-8 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+          </div>
+          <h2 class="text-lg font-bold text-white">Click to Select Full Movie or Drag & Drop Here</h2>
+          <p class="text-xs font-mono text-zinc-400 mt-2">SUPPORTS: MP4 • MOV • WEBM • MKV • PRORES 4444 • UP TO 500 GB FEATURE LENGTH</p>
+          <div class="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-violet-600 text-white text-xs font-bold tracking-wide shadow-glow-cyan">
+            <span>BROWSE LOCAL FOOTAGE</span>
+          </div>
+        </div>
+
+        <!-- Or Load Instant Cinema Test Reels -->
+        <div>
+          <h3 class="text-xs font-mono uppercase tracking-wider text-zinc-400 mb-3">Or Load Built-In Raw Cinema Test Reels (Instant Live Preview)</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div onclick="loadPresetReelAndOpen('cyberpunk', 'Cyberpunk_Neon_Rain_FullMovie.mp4', '720p NOISY')" class="p-4 rounded-xl bg-panel border border-borderSubtle hover:border-cyan-400 cursor-pointer transition group">
+              <div class="h-28 rounded-lg bg-gradient-to-br from-cyan-900 via-indigo-950 to-fuchsia-950 mb-3 flex items-center justify-center relative overflow-hidden">
+                <span class="text-xs font-mono font-bold text-cyan-300 z-10">REEL 01 • SCI-FI</span>
+              </div>
+              <h4 class="text-sm font-bold text-white group-hover:text-cyan-300">Cyberpunk Neon Rain</h4>
+              <p class="text-xs text-zinc-400 mt-1">Heavy ISO grain, compression blocks & low-light chromatic noise.</p>
+            </div>
+
+            <div onclick="loadPresetReelAndOpen('noir', '35mm_Midnight_Detour_1954.mov', '480p SCRATCHED')" class="p-4 rounded-xl bg-panel border border-borderSubtle hover:border-violet-400 cursor-pointer transition group">
+              <div class="h-28 rounded-lg bg-gradient-to-br from-zinc-800 via-neutral-900 to-black mb-3 flex items-center justify-center relative overflow-hidden">
+                <span class="text-xs font-mono font-bold text-zinc-300 z-10">REEL 02 • 35MM NOIR</span>
+              </div>
+              <h4 class="text-sm font-bold text-white group-hover:text-violet-300">Midnight Detour (1954)</h4>
+              <p class="text-xs text-zinc-400 mt-1">Archival celluloid dust, gate weave, soft focus & silver halide grain.</p>
+            </div>
+
+            <div onclick="loadPresetReelAndOpen('cosmos', 'Deep_Space_IMAX_Master.mkv', '1080p SOFT')" class="p-4 rounded-xl bg-panel border border-borderSubtle hover:border-emerald-400 cursor-pointer transition group">
+              <div class="h-28 rounded-lg bg-gradient-to-br from-blue-950 via-slate-900 to-emerald-950 mb-3 flex items-center justify-center relative overflow-hidden">
+                <span class="text-xs font-mono font-bold text-emerald-300 z-10">REEL 03 • IMAX</span>
+              </div>
+              <h4 class="text-sm font-bold text-white group-hover:text-emerald-300">Deep Space Horizon</h4>
+              <p class="text-xs text-zinc-400 mt-1">Starfield sensor noise & nebula banding ready for 64K Quantum upscale.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         VIEW 3: 'PROJECTS' LIBRARY
+    =================================================================== -->
+    <section id="view-projects" class="hidden flex-1 p-6 lg:p-10 overflow-y-auto">
+      <div class="max-w-5xl mx-auto">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div>
+            <span class="text-xs font-mono text-violet-400 uppercase tracking-widest">CLOUD & LOCAL VAULT</span>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-white mt-1">Movie Restoration Projects</h1>
+          </div>
+          <button onclick="switchTab('upload')" class="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-violet-600 text-white text-xs font-bold shadow-glow-cyan">
+            + NEW MOVIE PROJECT
+          </button>
+        </div>
+
+        <div id="projectsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Dynamically populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         VIEW 4: 'EXPORT' MASTER RENDER QUEUE & DOWNLOAD CENTER
+    =================================================================== -->
+    <section id="view-export" class="hidden flex-1 p-6 lg:p-10 overflow-y-auto">
+      <div class="max-w-5xl mx-auto">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div>
+            <span class="text-xs font-mono text-emerald-400 uppercase tracking-widest">MASTER DELIVERY ENGINE</span>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-white mt-1">Cleaned Cinema Masters & Exports</h1>
+            <p class="text-sm text-zinc-400 mt-1">Download your AI-cleaned, Bestiefy-enhanced, aspect-ratio mastered films or high-resolution reference stills.</p>
+          </div>
+          <button onclick="exportMovieMaster()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-void font-extrabold text-xs tracking-wide shadow transition">
+            RENDER CURRENT TIMELINE NOW
+          </button>
+        </div>
+
+        <div id="exportsList" class="space-y-3">
+          <!-- Dynamically populated by JS -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =====================================================================
+       APPLICATION JAVASCRIPT ENGINE (REAL-TIME CANVAS AI SIMULATION + VIDEO)
+  ===================================================================== -->
+  <script>
+    // ---------------------------------------------------------------------
+    // 1. GLOBAL APPLICATION STATE
+    // ---------------------------------------------------------------------
+    const appState = {
+      activeTab: 'nirvana',
+      isPlaying: true,
+      splitPercent: 50,
+      isDraggingSplit: false,
+      currentScene: 'cyberpunk', // 'cyberpunk' | 'noir' | 'cosmos' | 'uploaded'
+      movieTitle: 'Cyberpunk_Neon_Rain_FullMovie.mp4',
+      sourceRes: '720p NOISY',
+      targetResolution: '16K',
+      aspectRatio: '2.39:1',
+      targetFps: 60,
+      isCleanedApplied: true,
+      frameCounter: 4120,
+      aiParams: {
+        denoise: 85,
+        sharpness: 92,
+        color: 78
+      },
+      projects: [
+        {
+          id: 'proj-1',
+          title: 'Cyberpunk_Neon_Rain_FullMovie.mp4',
+          scene: 'cyberpunk',
+          sourceRes: '720p NOISY',
+          targetRes: '16K CINEMA',
+          ratio: '2.39:1',
+          duration: '01:48:00',
+          status: 'CLEANED MASTER'
+        },
+        {
+          id: 'proj-2',
+          title: '35mm_Midnight_Detour_1954.mov',
+          scene: 'noir',
+          sourceRes: '480p SCRATCHED',
+          targetRes: '32K ULTRA',
+          ratio: '1.85:1',
+          duration: '01:32:14',
+          status: 'AI RESTORED'
+        },
+        {
+          id: 'proj-3',
+          title: 'Deep_Space_IMAX_Master.mkv',
+          scene: 'cosmos',
+          sourceRes: '1080p SOFT',
+          targetRes: '64K QUANTUM',
+          ratio: '4:3',
+          duration: '02:11:45',
+          status: 'QUEUED'
+        }
+      ],
+      exports: [
+        {
+          id: 'exp-1',
+          filename: 'Cyberpunk_Neon_Rain_NIRVANA_16K_2.39Scope.mp4',
+          resolution: '16K (15360×8640)',
+          ratio: '2.39:1 Anamorphic Scope',
+          codec: 'ProRes 4444 XQ • 60fps',
+          size: '48.6 GB (Master)',
+          timestamp: 'Just now'
+        }
+      ]
+    };
+
+    const resolutionSpecs = {
+      '4K': { label: '4K UHD', dims: '3840×2160', mult: '4X SUPER-RES', size: '14.2 GB' },
+      '16K': { label: '16K CINEMA', dims: '15360×8640', mult: '8X SUPER-RES', size: '48.6 GB' },
+      '32K': { label: '32K ULTRA', dims: '30720×17280', mult: '16X NEURAL-RES', size: '142.0 GB' },
+      '64K': { label: '64K QUANTUM', dims: '61440×34560', mult: '32X QUANTUM-RES', size: '410.5 GB' }
+    };
+
+    // DOM References
+    const cleanedCanvas = document.getElementById('cleanedCanvas');
+    const rawCanvas = document.getElementById('rawCanvas');
+    const cleanedCtx = cleanedCanvas.getContext('2d');
+    const rawCtx = rawCanvas.getContext('2d');
+    const uploadedVideo = document.getElementById('uploadedVideoElement');
+
+    // Pre-generated rain/star particles for procedural cinematic scenes
+    const particles = Array.from({ length: 140 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      speed: 0.005 + Math.random() * 0.015,
+      size: 1 + Math.random() * 2.2,
+      hue: Math.random() > 0.5 ? 190 : 280
+    }));
+
+    // ---------------------------------------------------------------------
+    // 2. TOAST NOTIFICATION HELPER (NO alert())
+    // ---------------------------------------------------------------------
+    function showToast(title, message, accent = 'cyan') {
+      const container = document.getElementById('toastContainer');
+      const borderClass = accent === 'emerald' ? 'border-emerald-500/50' : accent === 'violet' ? 'border-violet-500/50' : 'border-cyan-500/50';
+      const dotClass = accent === 'emerald' ? 'bg-emerald-400' : accent === 'violet' ? 'bg-violet-400' : 'bg-cyan-400';
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto bg-panel/95 backdrop-blur-md border ${borderClass} rounded-xl p-3.5 shadow-2xl transform transition-all duration-300 translate-y-0 opacity-100`;
+      toast.innerHTML = `
+        <div class="flex items-start gap-2.5">
+          <span class="w-2 h-2 rounded-full ${dotClass} mt-1.5 shrink-0"></span>
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-bold text-white tracking-wide">${title}</p>
+            <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug">${message}</p>
+          </div>
+        </div>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3400);
+    }
+
+    // ---------------------------------------------------------------------
+    // 3. SIDEBAR NAVIGATION & TAB SWITCHING
+    // ---------------------------------------------------------------------
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+      const views = ['nirvana', 'upload', 'projects', 'export'];
+      views.forEach(v => {
+        const viewEl = document.getElementById(`view-${v}`);
+        const navBtn = document.getElementById(`nav-${v}`);
+        if (v === tabName) {
+          viewEl.classList.remove('hidden');
+          if (v === 'nirvana') viewEl.classList.add('flex');
+          navBtn.className = 'nav-btn active flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all whitespace-nowrap bg-gradient-to-r from-cyan-500/15 to-violet-500/15 text-white border border-cyan-500/30 shadow-glow-cyan';
+        } else {
+          viewEl.classList.add('hidden');
+          viewEl.classList.remove('flex');
+          navBtn.className = 'nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-surface/80 border border-transparent transition-all whitespace-nowrap';
+        }
+      });
+
+      if (tabName === 'projects') renderProjectsGrid();
+      if (tabName === 'export') renderExportsList();
+      if (tabName === 'nirvana') resizeCanvases();
+    }
+
+    // ---------------------------------------------------------------------
+    // 4. INTERACTIVE SPLIT-SCREEN BEFORE / AFTER SLIDER
+    // ---------------------------------------------------------------------
+    const viewportFrame = document.getElementById('aspectViewportFrame');
+    const rawClipOverlay = document.getElementById('rawClipOverlay');
+    const splitDividerLine = document.getElementById('splitDividerLine');
+
+    function setSplitPercentage(pct) {
+      const clamped = Math.max(0, Math.min(100, pct));
+      appState.splitPercent = clamped;
+      rawClipOverlay.style.width = `${clamped}%`;
+      splitDividerLine.style.left = `${clamped}%`;
+      document.getElementById('toggleSplitBtn').textContent = `SPLIT SLIDER (${Math.round(clamped)}%)`;
+    }
+
+    function toggleSplitMode() {
+      setSplitPercentage(50);
+    }
+
+    function handleSplitMove(clientX) {
+      if (!appState.isDraggingSplit) return;
+      const rect = viewportFrame.getBoundingClientRect();
+      const relX = clientX - rect.left;
+      const pct = (relX / rect.width) * 100;
+      setSplitPercentage(pct);
+    }
+
+    splitDividerLine.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      appState.isDraggingSplit = true;
+    });
+    window.addEventListener('mousemove', (e) => handleSplitMove(e.clientX));
+    window.addEventListener('mouseup', () => { appState.isDraggingSplit = false; });
+
+    // Touch support for Split Slider
+    splitDividerLine.addEventListener('touchstart', (e) => {
+      appState.isDraggingSplit = true;
+    }, { passive: true });
+    window.addEventListener('touchmove', (e) => {
+      if (e.touches.length > 0) handleSplitMove(e.touches[0].clientX);
+    }, { passive: true });
+    window.addEventListener('touchend', () => { appState.isDraggingSplit = false; });
+
+    // ---------------------------------------------------------------------
+    // 5. RESOLUTION (4K, 16K, 32K, 64K), AI PARAMETERS & ASPECT RATIO
+    // ---------------------------------------------------------------------
+    function selectResolution(resKey) {
+      appState.targetResolution = resKey;
+      const spec = resolutionSpecs[resKey];
+
+      ['4K', '16K', '32K', '64K'].forEach(k => {
+        const btn = document.getElementById(`res-btn-${k}`);
+        if (k === resKey) {
+          btn.className = 'res-option-btn active p-2.5 rounded-xl bg-gradient-to-br from-cyan-500/15 to-violet-500/15 border border-cyan-400 text-left shadow-glow-cyan transition';
+        } else {
+          btn.className = 'res-option-btn p-2.5 rounded-xl bg-surface border border-borderSubtle hover:border-cyan-500/50 text-left transition';
+        }
+      });
+
+      document.getElementById('upscaleMultiplierBadge').textContent = spec.mult;
+      document.getElementById('headerResBadge').textContent = `${resKey} (${spec.dims})`;
+      document.getElementById('sidebarTargetRes').textContent = spec.label;
+      document.getElementById('badgeCleanedResolution').textContent = `NIRVANA AI • ${resKey} MASTER`;
+      document.getElementById('exportBtnDynamicText').textContent = `EXPORT ${resKey} MOVIE (${appState.aspectRatio})`;
+    }
+
+    function updateAIParams() {
+      const denoise = document.getElementById('slider-denoise').value;
+      const sharpness = document.getElementById('slider-sharpness').value;
+      const color = document.getElementById('slider-color').value;
+
+      appState.aiParams = { denoise: Number(denoise), sharpness: Number(sharpness), color: Number(color) };
+      document.getElementById('val-denoise').textContent = `${denoise}%`;
+      document.getElementById('val-sharpness').textContent = `${sharpness}%`;
+      document.getElementById('val-color').textContent = `${color}%`;
+      document.getElementById('liveDenoiseTelemetry').textContent = `${denoise}%`;
+    }
+
+    function applyBestiefyPreset() {
+      document.getElementById('slider-denoise').value = 96;
+      document.getElementById('slider-sharpness').value = 98;
+      document.getElementById('slider-color').value = 88;
+      updateAIParams();
+      showToast('Bestiefy Neural Preset Applied', 'Maximum clarity, zero film grain, and HDR cinema tone mapping activated.', 'violet');
+    }
+
+    function setTargetFps(fps) {
+      appState.targetFps = fps;
+      [24, 60, 120].forEach(val => {
+        const btn = document.getElementById(`fps-btn-${val}`);
+        if (val === fps) {
+          btn.className = 'px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold';
+        } else {
+          btn.className = 'px-2 py-0.5 rounded text-zinc-400 hover:text-white';
+        }
+      });
+      document.getElementById('liveFpsDisplay').textContent = `${fps}.0`;
+    }
+
+    function selectAspectRatio(ratio) {
+      appState.aspectRatio = ratio;
+      const allRatios = ['2.39:1', '1.85:1', '16:9', '4:3', '9:16'];
+      allRatios.forEach(r => {
+        const btn = document.getElementById(`ratio-btn-${r}`);
+        if (!btn) return;
+        if (r === ratio) {
+          btn.classList.add('bg-violet-500/20', 'border-violet-400', 'text-white');
+          btn.classList.remove('bg-void/70', 'border-borderSubtle', 'text-zinc-300');
+        } else {
+          btn.classList.remove('bg-violet-500/20', 'border-violet-400', 'text-white');
+          btn.classList.add('bg-void/70', 'border-borderSubtle', 'text-zinc-300');
+        }
+      });
+
+      const lbTop = document.getElementById('letterboxTop');
+      const lbBottom = document.getElementById('letterboxBottom');
+      const pbLeft = document.getElementById('pillarboxLeft');
+      const pbRight = document.getElementById('pillarboxRight');
+
+      // Reset masks
+      lbTop.style.height = '0%';
+      lbBottom.style.height = '0%';
+      pbLeft.classList.add('hidden');
+      pbRight.classList.add('hidden');
+
+      if (ratio === '2.39:1') {
+        lbTop.style.height = '11%';
+        lbBottom.style.height = '11%';
+        document.getElementById('ratioGuideLabelTop').textContent = '2.39:1 ANAMORPHIC CINEMA SCOPE';
+      } else if (ratio === '1.85:1') {
+        lbTop.style.height = '4.5%';
+        lbBottom.style.height = '4.5%';
+        document.getElementById('ratioGuideLabelTop').textContent = '1.85:1 THEATRICAL FLAT MOVIE';
+      } else if (ratio === '4:3') {
+        pbLeft.classList.remove('hidden');
+        pbRight.classList.remove('hidden');
+        pbLeft.style.width = '12.5%';
+        pbRight.style.width = '12.5%';
+      } else if (ratio === '9:16') {
+        pbLeft.classList.remove('hidden');
+        pbRight.classList.remove('hidden');
+        pbLeft.style.width = '34%';
+        pbRight.style.width = '34%';
+      }
+
+      document.getElementById('activeRatioCode').textContent = ratio;
+      document.getElementById('headerAspectBadge').textContent = `${ratio} MOVIE`;
+      document.getElementById('exportBtnDynamicText').textContent = `EXPORT ${appState.targetResolution} MOVIE (${ratio})`;
+    }
+
+    // ---------------------------------------------------------------------
+    // 6. 'CLEAN FOOTAGE' NEURAL PIPELINE EXECUTION
+    // ---------------------------------------------------------------------
+    let isCleaningRunning = false;
+
+    function runAICleanPipeline() {
+      if (isCleaningRunning) return;
+      if (appState.activeTab !== 'nirvana') switchTab('nirvana');
+
+      isCleaningRunning = true;
+      const overlay = document.getElementById('cleaningOverlay');
+      const bar = document.getElementById('cleaningProgressBar');
+      const pctText = document.getElementById('cleaningPercentText');
+      const stageTitle = document.getElementById('cleaningStageTitle');
+      const stageSub = document.getElementById('cleaningStageSub');
+      const etaText = document.getElementById('cleaningEtaText');
+
+      overlay.classList.remove('hidden');
+      let progress = 0;
+
+      const stages = [
+        { p: 15, title: 'PASS 1: BESTIEFY NEURAL DENOISER', sub: 'Eliminating ISO sensor noise, compression artifacts & grain...' },
+        { p: 45, title: 'PASS 2: TEMPORAL DEBLUR & EDGE RECONSTRUCTION', sub: 'Recovering sub-pixel facial & architectural micro-textures...' },
+        { p: 75, title: `PASS 3: ${appState.targetResolution} QUANTUM SUPER-RESOLUTION`, sub: `Synthesizing ${resolutionSpecs[appState.targetResolution].dims} master frames...` },
+        { p: 92, title: 'PASS 4: DOLBY VISION HDR TONE MAPPING', sub: 'Balancing deep cinema blacks and specular highlights...' }
+      ];
+
+      const interval = setInterval(() => {
+        progress += 4;
+        if (progress > 100) progress = 100;
+
+        bar.style.width = `${progress}%`;
+        pctText.textContent = `${progress}%`;
+        etaText.textContent = `${Math.max(0, ((100 - progress) * 0.025)).toFixed(1)}s`;
+
+        const currentStage = stages.slice().reverse().find(s => progress >= s.p);
+        if (currentStage) {
+          stageTitle.textContent = currentStage.title;
+          stageSub.textContent = currentStage.sub;
+        }
+
+        if (progress >= 100) {
+          clearInterval(interval);
+          setTimeout(() => {
+            overlay.classList.add('hidden');
+            isCleaningRunning = false;
+            appState.isCleanedApplied = true;
+            setSplitPercentage(38); // Reveal more of the cleaned masterpiece
+            document.getElementById('sidebarCleanStatus').textContent = 'CLEANED MASTER';
+            document.getElementById('sidebarCleanStatus').className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+
+            showToast(
+              `Footage Cleaned at ${appState.targetResolution} Resolution!`,
+              `Bestiefy AI removed 99.4% noise and upscaled to ${resolutionSpecs[appState.targetResolution].dims}.`,
+              'emerald'
+            );
+          }, 350);
+        }
+      }, 65);
+    }
+
+    // ---------------------------------------------------------------------
+    // 7. LOCAL FULL-MOVIE FILE UPLOAD & PRESET REELS
+    // ---------------------------------------------------------------------
+    function handleMovieFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const url = URL.createObjectURL(file);
+      uploadedVideo.src = url;
+      uploadedVideo.play().catch(() => {});
+
+      appState.currentScene = 'uploaded';
+      appState.movieTitle = file.name;
+      appState.sourceRes = `${(file.size / (1024 * 1024)).toFixed(1)} MB RAW`;
+
+      updateActiveMovieMetadata();
+      appState.projects.unshift({
+        id: `proj-${Date.now()}`,
+        title: file.name,
+        scene: 'uploaded',
+        sourceRes: appState.sourceRes,
+        targetRes: resolutionSpecs[appState.targetResolution].label,
+        ratio: appState.aspectRatio,
+        duration: 'FULL MOVIE',
+        status: 'LOADED IN STUDIO'
+      });
+      document.getElementById('projectCountBadge').textContent = appState.projects.length;
+
+      switchTab('nirvana');
+      showToast('Full Movie Loaded in NIRVANA Studio', `${file.name} is ready. Click CLEAN FOOTAGE to upscale.`, 'cyan');
+    }
+
+    function loadPresetReelAndOpen(sceneKey, title, sourceRes) {
+      appState.currentScene = sceneKey;
+      appState.movieTitle = title;
+      appState.sourceRes = sourceRes;
+      document.getElementById('demoSceneSelector').value = sceneKey;
+      updateActiveMovieMetadata();
+      switchTab('nirvana');
+      showToast('Cinema Reel Loaded', `Loaded ${title} into the AI Restoration viewport.`, 'cyan');
+    }
+
+    function selectDemoScene(sceneKey) {
+      appState.currentScene = sceneKey;
+      if (sceneKey === 'cyberpunk') {
+        appState.movieTitle = 'Cyberpunk_Neon_Rain_FullMovie.mp4';
+        appState.sourceRes = '720p NOISY';
+      } else if (sceneKey === 'noir') {
+        appState.movieTitle = '35mm_Midnight_Detour_1954.mov';
+        appState.sourceRes = '480p SCRATCHED';
+      } else if (sceneKey === 'cosmos') {
+        appState.movieTitle = 'Deep_Space_IMAX_Master.mkv';
+        appState.sourceRes = '1080p SOFT';
+      }
+      updateActiveMovieMetadata();
+    }
+
+    function updateActiveMovieMetadata() {
+      document.getElementById('headerActiveFile').textContent = appState.movieTitle;
+      document.getElementById('sidebarMovieTitle').textContent = appState.movieTitle;
+      document.getElementById('sidebarSourceRes').textContent = appState.sourceRes;
+    }
+
+    // Drag & Drop Listeners on Upload Zone
+    const dropZone = document.getElementById('dropZone');
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-cyan-400', 'bg-surface/80');
+    });
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('border-cyan-400', 'bg-surface/80');
+    });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-cyan-400', 'bg-surface/80');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleMovieFileUpload({ target: { files: e.dataTransfer.files } });
+      }
+    });
+
+    // ---------------------------------------------------------------------
+    // 8. EXPORT AS RATIO - MOVIE & DOWNLOAD MASTER STILL / QUEUE ENTRY
+    // ---------------------------------------------------------------------
+    function exportMovieMaster() {
+      const spec = resolutionSpecs[appState.targetResolution];
+      const cleanName = appState.movieTitle.replace(/\.[^/.]+$/, '');
+      const ratioSlug = appState.aspectRatio.replace(':', 'x');
+      const outputFilename = `${cleanName}_NIRVANA_${appState.targetResolution}_${ratioSlug}_Master.mp4`;
+
+      appState.exports.unshift({
+        id: `exp-${Date.now()}`,
+        filename: outputFilename,
+        resolution: `${appState.targetResolution} (${spec.dims})`,
+        ratio: `${appState.aspectRatio} Movie Master`,
+        codec: `HEVC 10-Bit HDR • ${appState.targetFps}fps`,
+        size: spec.size,
+        timestamp: 'Just now'
+      });
+
+      document.getElementById('exportCountBadge').textContent = appState.exports.length;
+      switchTab('export');
+      showToast(
+        `Exported ${appState.targetResolution} Movie (${appState.aspectRatio})`,
+        `Master queued & ready for download: ${outputFilename}`,
+        'emerald'
+      );
+    }
+
+    function downloadMasterFrameSnapshot(filename) {
+      // Exports a high-res PNG master still directly from the cleaned canvas
+      const link = document.createElement('a');
+      link.download = filename.replace('.mp4', '_MasterFrame.png');
+      link.href = cleanedCanvas.toDataURL('image/png');
+      link.click();
+      showToast('Master Frame Downloaded', 'Saved AI-cleaned cinema frame to your device.', 'emerald');
+    }
+
+    // ---------------------------------------------------------------------
+    // 9. RENDER PROJECTS & EXPORTS LISTS
+    // ---------------------------------------------------------------------
+    function renderProjectsGrid() {
+      const grid = document.getElementById('projectsGrid');
+      grid.innerHTML = appState.projects.map(p => `
+        <div class="p-4 rounded-2xl bg-panel border border-borderSubtle hover:border-cyan-500/50 transition flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">${p.targetRes}</span>
+              <span class="text-[10px] font-mono text-emerald-400">${p.status}</span>
+            </div>
+            <h3 class="text-sm font-bold text-white truncate" title="${p.title}">${p.title}</h3>
+            <p class="text-xs font-mono text-zinc-400 mt-1">Source: ${p.sourceRes} • Ratio: ${p.ratio}</p>
+          </div>
+          <button onclick="openProjectInEditor('${p.scene}', '${p.title}', '${p.sourceRes}')" class="w-full py-2 rounded-xl bg-surface hover:bg-cyan-500/20 hover:text-cyan-300 border border-borderSubtle text-xs font-semibold text-zinc-200 transition">
+            OPEN IN NIRVANA EDITOR
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function openProjectInEditor(scene, title, sourceRes) {
+      if (scene !== 'uploaded') {
+        appState.currentScene = scene;
+      }
+      appState.movieTitle = title;
+      appState.sourceRes = sourceRes;
+      updateActiveMovieMetadata();
+      switchTab('nirvana');
+    }
+
+    function renderExportsList() {
+      const list = document.getElementById('exportsList');
+      list.innerHTML = appState.exports.map(exp => `
+        <div class="p-4 rounded-2xl bg-panel border border-borderSubtle flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold">COMPLETED</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-violet-500/15 text-violet-300 border border-violet-500/30">${exp.ratio}</span>
+              <span class="text-[11px] font-mono text-zinc-500">${exp.timestamp}</span>
+            </div>
+            <h3 class="text-sm font-bold text-white truncate">${exp.filename}</h3>
+            <p class="text-xs font-mono text-zinc-400 mt-0.5">${exp.resolution} • ${exp.codec} • ${exp.size}</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="downloadMasterFrameSnapshot('${exp.filename}')" class="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-violet-600 hover:from-cyan-400 hover:to-purple-500 text-white text-xs font-bold shadow-glow-cyan transition">
+              DOWNLOAD MASTER STILL
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ---------------------------------------------------------------------
+    // 10. TIMELINE PLAYBACK & SCRUBBING
+    // ---------------------------------------------------------------------
+    function togglePlayback() {
+      appState.isPlaying = !appState.isPlaying;
+      document.getElementById('playIcon').classList.toggle('hidden', appState.isPlaying);
+      document.getElementById('pauseIcon').classList.toggle('hidden', !appState.isPlaying);
+      document.getElementById('playPauseLabel').textContent = appState.isPlaying ? 'PAUSE' : 'PLAY';
+
+      if (appState.currentScene === 'uploaded') {
+        if (appState.isPlaying) uploadedVideo.play();
+        else uploadedVideo.pause();
+      }
+    }
+
+    function stepFrame(delta) {
+      appState.frameCounter = Math.max(0, appState.frameCounter + delta * 12);
+      updateTimecodeUI();
+      renderDualCanvases();
+    }
+
+    function scrubTimeline(event) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      const pct = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      appState.frameCounter = Math.floor(pct * 155520); // ~1h48m at 24fps
+      document.getElementById('timelinePlayhead').style.left = `${pct * 100}%`;
+      if (appState.currentScene === 'uploaded' && uploadedVideo.duration) {
+        uploadedVideo.currentTime = pct * uploadedVideo.duration;
+      }
+      updateTimecodeUI();
+      renderDualCanvases();
+    }
+
+    function updateTimecodeUI() {
+      const totalSeconds = Math.floor(appState.frameCounter / 24);
+      const hrs = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
+      const mins = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
+      const secs = String(totalSeconds % 60).padStart(2, '0');
+      const frames = String(appState.frameCounter % 24).padStart(2, '0');
+      document.getElementById('timecodeDisplay').textContent = `${hrs}:${mins}:${secs}:${frames}`;
+
+      const pct = ((appState.frameCounter % 155520) / 155520) * 100;
+      document.getElementById('timelinePlayhead').style.left = `${pct}%`;
+    }
+
+    // ---------------------------------------------------------------------
+    // 11. REAL-TIME DUAL CANVAS ENGINE (SIMULATES RAW NOISY VS AI CLEANED)
+    // ---------------------------------------------------------------------
+    function resizeCanvases() {
+      const rect = viewportFrame.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      cleanedCanvas.width = rect.width;
+      cleanedCanvas.height = rect.height;
+      rawCanvas.width = rect.width;
+      rawCanvas.height = rect.height;
+    }
+
+    window.addEventListener('resize', resizeCanvases);
+
+    function drawProceduralCinemaScene(ctx, w, h, t, isCleaned) {
+      ctx.save();
+
+      if (appState.currentScene === 'uploaded' && uploadedVideo.readyState >= 2) {
+        // Draw real user uploaded video frame
+        if (isCleaned) {
+          const contrastBoost = 100 + Math.round(appState.aiParams.color * 0.28);
+          const satBoost = 100 + Math.round(appState.aiParams.color * 0.32);
+          ctx.filter = `contrast(${contrastBoost}%) saturate(${satBoost}%) brightness(104%)`;
+        } else {
+          ctx.filter = 'blur(2.4px) contrast(78%) saturate(65%) brightness(86%)';
+        }
+        ctx.drawImage(uploadedVideo, 0, 0, w, h);
+        ctx.filter = 'none';
+      } else if (appState.currentScene === 'noir') {
+        // 35mm Classic Noir Scene
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, isCleaned ? '#09090b' : '#262626');
+        grad.addColorStop(0.5, isCleaned ? '#27272a' : '#404040');
+        grad.addColorStop(1, isCleaned ? '#020617' : '#1f1f1f');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Venetian blind dramatic light beams
+        ctx.fillStyle = isCleaned ? 'rgba(244, 244, 245, 0.16)' : 'rgba(200, 200, 200, 0.08)';
+        for (let i = 0; i < 9; i++) {
+          const offset = Math.sin(t * 0.015) * 14;
+          ctx.beginPath();
+          ctx.moveTo(w * 0.15 + i * 48 + offset, 0);
+          ctx.lineTo(w * 0.35 + i * 48 + offset, 0);
+          ctx.lineTo(w * 0.65 + i * 58 + offset, h);
+          ctx.lineTo(w * 0.45 + i * 58 + offset, h);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Cinema spotlight orb
+        const spot = ctx.createRadialGradient(w * 0.52, h * 0.48, 10, w * 0.52, h * 0.48, w * 0.32);
+        spot.addColorStop(0, isCleaned ? 'rgba(255,255,255,0.45)' : 'rgba(210,210,210,0.22)');
+        spot.addColorStop(1, 'transparent');
+        ctx.fillStyle = spot;
+        ctx.fillRect(0, 0, w, h);
+
+      } else if (appState.currentScene === 'cosmos') {
+        // Deep Space IMAX Scene
+        const spaceGrad = ctx.createRadialGradient(w * 0.5, h * 0.5, 20, w * 0.5, h * 0.5, w * 0.7);
+        spaceGrad.addColorStop(0, isCleaned ? '#1e1b4b' : '#1e293b');
+        spaceGrad.addColorStop(0.5, isCleaned ? '#090d16' : '#171717');
+        spaceGrad.addColorStop(1, '#030305');
+        ctx.fillStyle = spaceGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Glowing Planet Horizon
+        const planetGrad = ctx.createRadialGradient(w * 0.5, h * 0.88, 30, w * 0.5, h * 0.88, w * 0.42);
+        planetGrad.addColorStop(0, isCleaned ? '#38bdf8' : '#64748b');
+        planetGrad.addColorStop(0.45, isCleaned ? '#312e81' : '#334155');
+        planetGrad.addColorStop(1, 'transparent');
+        ctx.fillStyle = planetGrad;
+        ctx.beginPath();
+        ctx.arc(w * 0.5, h * 0.88, w * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp Starfield
+        particles.forEach((p, idx) => {
+          const sx = ((p.x + t * 0.0003 * p.speed) % 1) * w;
+          const sy = p.y * h;
+          ctx.fillStyle = isCleaned ? '#ffffff' : 'rgba(200,200,200,0.45)';
+          ctx.beginPath();
+          ctx.arc(sx, sy, isCleaned ? p.size * 0.9 : p.size * 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else {
+        // Default: Cyberpunk Neon Rain Scene
+        const sky = ctx.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, isCleaned ? '#040711' : '#18181b');
+        sky.addColorStop(0.55, isCleaned ? '#0f172a' : '#27272a');
+        sky.addColorStop(1, isCleaned ? '#1e1b4b' : '#1f1f23');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h);
+
+        // Futuristic Skyline Silhouettes & Neon Signs
+        const buildings = [
+          { x: 0.06, w: 0.14, h: 0.62, neon: '#06b6d4' },
+          { x: 0.22, w: 0.16, h: 0.74, neon: '#a855f7' },
+          { x: 0.42, w: 0.18, h: 0.82, neon: '#22d3ee' },
+          { x: 0.63, w: 0.15, h: 0.68, neon: '#ec4899' },
+          { x: 0.80, w: 0.14, h: 0.58, neon: '#6366f1' }
+        ];
+
+        buildings.forEach((b, i) => {
+          const bx = b.x * w;
+          const bw = b.w * w;
+          const bh = b.h * h;
+          const by = h - bh;
+
+          ctx.fillStyle = isCleaned ? '#070a14' : '#1c1c21';
+          ctx.fillRect(bx, by, bw, bh);
+
+          // Glowing Neon Edge & Hologram Billboard
+          ctx.strokeStyle = isCleaned ? b.neon : 'rgba(161, 161, 170, 0.35)';
+          ctx.lineWidth = isCleaned ? 2.2 : 1;
+          ctx.strokeRect(bx + 4, by + 16, bw - 8, 22);
+
+          // Crisp lit windows
+          ctx.fillStyle = isCleaned ? b.neon : 'rgba(212, 212, 216, 0.25)';
+          for (let wy = by + 50; wy < h - 30; wy += 18) {
+            for (let wx = bx + 10; wx < bx + bw - 12; wx += 14) {
+              if ((wx + wy + i) % 3 === 0) {
+                ctx.fillRect(wx, wy, isCleaned ? 6 : 8, isCleaned ? 4 : 6);
+              }
+            }
+          }
+        });
+
+        // Wet Street Reflection Glow
+        const streetY = h * 0.82;
+        const streetGrad = ctx.createLinearGradient(0, streetY, 0, h);
+        streetGrad.addColorStop(0, isCleaned ? 'rgba(6, 182, 212, 0.25)' : 'rgba(113, 113, 122, 0.15)');
+        streetGrad.addColorStop(1, isCleaned ? 'rgba(139, 92, 246, 0.35)' : 'rgba(39, 39, 42, 0.4)');
+        ctx.fillStyle = streetGrad;
+        ctx.fillRect(0, streetY, w, h - streetY);
+
+        // Moving Neon Vehicle Light Streaks
+        const carX = ((t * 4.5) % (w + 200)) - 100;
+        ctx.fillStyle = isCleaned ? '#22d3ee' : '#a1a1aa';
+        ctx.fillRect(carX, streetY + 12, 65, 4);
+        const carX2 = w - ((t * 3.8) % (w + 200)) + 100;
+        ctx.fillStyle = isCleaned ? '#f43f5e' : '#71717a';
+        ctx.fillRect(carX2, streetY + 26, 55, 4);
+
+        // Rain Streaks
+        ctx.strokeStyle = isCleaned ? 'rgba(186, 230, 253, 0.35)' : 'rgba(161, 161, 170, 0.2)';
+        ctx.lineWidth = isCleaned ? 1.1 : 1.8;
+        particles.forEach(p => {
+          const rx = ((p.x + t * 0.002) % 1) * w;
+          const ry = ((p.y + t * p.speed * 1.8) % 1) * h;
+          ctx.beginPath();
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx - 3, ry + 14);
+          ctx.stroke();
+        });
+      }
+
+      // If RAW side, add realistic ISO sensor grain, compression artifacts & softness
+      if (!isCleaned) {
+        ctx.fillStyle = 'rgba(18, 18, 22, 0.26)';
+        ctx.fillRect(0, 0, w, h);
+
+        // Simulated film grain & compression noise speckles
+        for (let n = 0; n < 420; n++) {
+          const nx = (Math.sin(n * 12.9898 + t * 0.7) * 43758.5453) % 1;
+          const ny = (Math.cos(n * 78.233 + t * 0.9) * 23421.631) % 1;
+          const px = Math.abs(nx) * w;
+          const py = Math.abs(ny) * h;
+          ctx.fillStyle = n % 2 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.28)';
+          ctx.fillRect(px, py, 2.5, 2.5);
+        }
+      } else {
+        // On CLEANED master, draw subtle HUD optical focus reticle
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.22)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(w * 0.12, h * 0.16, w * 0.76, h * 0.68);
+      }
+
+      ctx.restore();
+    }
+
+    function renderDualCanvases() {
+      const w = cleanedCanvas.width;
+      const h = cleanedCanvas.height;
+      if (!w || !h) return;
+
+      drawProceduralCinemaScene(cleanedCtx, w, h, appState.frameCounter, true);
+      drawProceduralCinemaScene(rawCtx, w, h, appState.frameCounter, false);
+    }
+
+    function animationLoop() {
+      if (appState.isPlaying) {
+        appState.frameCounter++;
+        if (appState.frameCounter % 3 === 0) {
+          updateTimecodeUI();
+        }
+      }
+      renderDualCanvases();
+      requestAnimationFrame(animationLoop);
+    }
+
+    // ---------------------------------------------------------------------
+    // 12. INITIALIZATION ON WINDOW LOAD
+    // ---------------------------------------------------------------------
+    window.onload = function () {
+      resizeCanvases();
+      selectResolution('16K');
+      selectAspectRatio('2.39:1');
+      updateAIParams();
+      renderProjectsGrid();
+      renderExportsList();
+      animationLoop();
+    };
+  </script>
+</body>
+</html>
